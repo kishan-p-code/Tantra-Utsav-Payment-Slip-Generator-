@@ -88,6 +88,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
         <label>Fee for 3 members (₹)<input id="f3" type="number" min="0" value="300"></label>
         <label>Fee for 4 members (₹)<input id="f4" type="number" min="0" value="200"></label>
         <label>Team ID (used if the sheet has no Team ID column)<input id="teamIdFallback" placeholder="Enter a Team ID"></label>
+        <label>College name (used if the sheet has no College column)<input id="collegeFallback" placeholder="Enter a college name"></label>
         <label>Issued by / received by<input id="by" placeholder="Name of the person issuing the slip"></label>
       </div>
     </div>
@@ -113,6 +114,7 @@ var FIELDS=[
  ["size","Number of team members",/(number|no\.?|total|count).*member|member.*(count|number|size)|team ?size/i],
  ["team","Team name",/team(?![ _-]?id)|group|squad/i],
  ["teamid","Team ID",/team[ _-]?id|^id$/i],
+ ["college","College name",/college|institution|university/i],
  ["leader","Leader / contact name",/leader|captain|lead|full ?name|^name|participant ?1/i],
  ["event","Event",/event|competition/i],
  ["phone","Phone",/phone|mobile|contact|whatsapp/i],
@@ -122,7 +124,7 @@ var FIELDS=[
  ["status","Payment status",/status|payment/i]
 ];
 var rows=[],heads=[],map={},show={};
-var BUILTIN=[["event","Event"],["team","Team name"],["teamid","Team ID"],["members","Member names"],["phone","Phone"],["email","Email"],["txn","Txn / UTR"]];
+var BUILTIN=[["event","Event"],["team","Team name"],["teamid","Team ID"],["college","College name"],["members","Member names"],["phone","Phone"],["email","Email"],["txn","Txn / UTR"]];
 function extraCols(){var mapped=Object.keys(map).map(function(k){return map[k]}),mem=memberCols();return heads.filter(function(h){return mapped.indexOf(h)<0&&mem.indexOf(h)<0})}
 function on(k){return show[k]!==false&&show[k]!==undefined}
 function buildShow(){
@@ -155,7 +157,7 @@ function memberCols(){
   var mapped=Object.keys(map).map(function(k){return map[k]});
   return heads.filter(function(h){return /member|participant|player|teammate/i.test(h)&&mapped.indexOf(h)<0});
 }
-function g(r,k){if(k==="teamid"){var mapped=map[k]?String(r[map[k]]||"").trim():"";return mapped||$("teamIdFallback").value.trim()}return map[k]?String(r[map[k]]).trim():""}
+function g(r,k){if(k==="teamid"||k==="college"){var mapped=map[k]?String(r[map[k]]||"").trim():"";return mapped||$(k==="teamid"?"teamIdFallback":"collegeFallback").value.trim()}return map[k]?String(r[map[k]]).trim():""}
 function members(r){
   var out=[],l=g(r,"leader");
   if(l)out.push(l);
@@ -169,7 +171,7 @@ function draw(){
     var paid=isPaid(r);
     if(f==="paid"&&!paid||f==="pending"&&paid)return;
     var m=members(r),ev=evFor(r);
-    if(t&&(g(r,"team")+" "+g(r,"teamid")+" "+m.join(" ")+" "+ev).toLowerCase().indexOf(t)<0)return;
+    if(t&&(g(r,"team")+" "+g(r,"teamid")+" "+g(r,"college")+" "+m.join(" ")+" "+ev).toLowerCase().indexOf(t)<0)return;
     n++;shown.push(i);
     var fee=feeFor(r,m.length),feeN=String(fee).replace(/[^\d.]/g,"");
     var today=new Date().toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
@@ -178,6 +180,7 @@ function draw(){
     '<table>'+(on("event")?'<tr><td>Event</td><td><b>'+esc(ev)+'</b></td></tr>':"")+
     (on("team")?'<tr><td>Team</td><td><b>'+esc(g(r,"team")||g(r,"leader")||"—")+'</b></td></tr>':"")+
     (on("teamid")&&g(r,"teamid")?'<tr><td>Team ID</td><td><b>'+esc(g(r,"teamid"))+'</b></td></tr>':"")+
+    (on("college")&&g(r,"college")?'<tr><td>College</td><td><b>'+esc(g(r,"college"))+'</b></td></tr>':"")+
     (on("members")?'<tr><td>Members</td><td>'+(m.length?'<ol>'+m.map(function(x){return '<li>'+esc(x)+'</li>'}).join(""):"—")+(m.length?'</ol>':"")+'</td></tr>':"")+
     (on("phone")&&g(r,"phone")?'<tr><td>Phone</td><td>'+esc(g(r,"phone"))+'</td></tr>':"")+
     (on("email")&&g(r,"email")?'<tr><td>Email</td><td>'+esc(g(r,"email"))+'</td></tr>':"")+
@@ -207,12 +210,12 @@ function dlSave(name,data){
   return;
  }
  DL.save({filename:name,data:data}).catch(function(e){if(!e||e.code!=="declined")alert("Couldn’t save the file here. Try opening this page in a browser.")})}
-function slipInfo(i){var r=rows[i],m=members(r);return{no:"TU4-"+String(i+1).padStart(3,"0"),ev:evFor(r),team:g(r,"team")||g(r,"leader")||"-",teamid:g(r,"teamid"),m:m,phone:g(r,"phone"),email:g(r,"email"),txn:g(r,"txn"),fee:String(feeFor(r,m.length)).replace(/[^\d.]/g,""),paid:isPaid(r),ex:extras(r)}}
+function slipInfo(i){var r=rows[i],m=members(r);return{no:"TU4-"+String(i+1).padStart(3,"0"),ev:evFor(r),team:g(r,"team")||g(r,"leader")||"-",teamid:g(r,"teamid"),college:g(r,"college"),m:m,phone:g(r,"phone"),email:g(r,"email"),txn:g(r,"txn"),fee:String(feeFor(r,m.length)).replace(/[^\d.]/g,""),paid:isPaid(r),ex:extras(r)}}
 function pdf(list,name){
  var J=window.jspdf&&window.jspdf.jsPDF;if(!J||!list.length)return;
  var d=new J({unit:"mm",format:"a4"}),y=12,today=new Date().toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
  list.forEach(function(i){
-  var s=slipInfo(i),ex=(on("phone")&&s.phone?1:0)+(on("email")&&s.email?1:0)+(on("txn")&&s.txn?1:0)+s.ex.length,h=55+(on("event")?5.5:0)+(on("team")?5.5:0)+(on("teamid")&&s.teamid?5.5:0)+(on("members")?Math.max(s.m.length,1)*5+.5:0)+ex*5.5;
+  var s=slipInfo(i),ex=(on("phone")&&s.phone?1:0)+(on("email")&&s.email?1:0)+(on("txn")&&s.txn?1:0)+s.ex.length,h=55+(on("event")?5.5:0)+(on("team")?5.5:0)+(on("teamid")&&s.teamid?5.5:0)+(on("college")&&s.college?5.5:0)+(on("members")?Math.max(s.m.length,1)*5+.5:0)+ex*5.5;
   if(y+h>287){d.addPage();y=12}
   d.setDrawColor(28,24,51);d.setLineWidth(.5);d.rect(15,y,180,h);d.addImage(LOGO_BS,"PNG",18,y+3,8.5,16,"bs");d.addImage(LOGO_ASJC,"PNG",173,y+3,15.4,16,"asjc");
   d.setTextColor(28,24,51);d.setFont("helvetica","bold");d.setFontSize(7.5);
@@ -223,7 +226,7 @@ function pdf(list,name){
   d.text("Slip no. "+s.no,19,y+24);d.text("Date: "+today,191,y+24,{align:"right"});
   var yy=y+31;
   function line(k,v){d.setFont("helvetica","normal");d.text(k,19,yy);d.setFont("helvetica","bold");d.text(String(v),50,yy);yy+=5.5}
-  if(on("event"))line("Event",s.ev);if(on("team"))line("Team",s.team);if(on("teamid")&&s.teamid)line("Team ID",s.teamid);
+  if(on("event"))line("Event",s.ev);if(on("team"))line("Team",s.team);if(on("teamid")&&s.teamid)line("Team ID",s.teamid);if(on("college")&&s.college)line("College",s.college);
   if(on("members")){d.setFont("helvetica","normal");d.text("Members",19,yy);
   (s.m.length?s.m:["-"]).forEach(function(n,k){d.setFont("helvetica","bold");d.text((k+1)+". "+n,50,yy);yy+=5});
   yy+=.5}
@@ -241,7 +244,7 @@ function pdf(list,name){
 }
 $("slips").addEventListener("click",function(e){if(!e.target.classList.contains("dl"))return;var i=+e.target.getAttribute("data-i"),s=slipInfo(i);pdf([i],"slip-"+s.no+"-"+s.team.replace(/[^\w]+/g,"_")+".pdf")});
 $("dlAll").onclick=function(){pdf(shown,"tantra-utsav-payment-slips.pdf")};
-$("dlCsv").onclick=function(){var q=function(v){return '"'+String(v).replace(/"/g,'""')+'"'};var out=[["Slip no","Team","Team ID","Event","Members","Phone","Email","Txn / UTR","Amount (Rs)","Status"].map(q).join(",")];shown.forEach(function(i){var s=slipInfo(i);out.push([s.no,s.team,s.teamid,s.ev,s.m.join("; "),s.phone,s.email,s.txn,s.fee,s.paid?"Paid":"Pending"].map(q).join(","))});dlSave("tantra-utsav-payment-list.csv","\ufeff"+out.join("\r\n"))};
+$("dlCsv").onclick=function(){var q=function(v){return '"'+String(v).replace(/"/g,'""')+'"'};var out=[["Slip no","Team","Team ID","College","Event","Members","Phone","Email","Txn / UTR","Amount (Rs)","Status"].map(q).join(",")];shown.forEach(function(i){var s=slipInfo(i);out.push([s.no,s.team,s.teamid,s.college,s.ev,s.m.join("; "),s.phone,s.email,s.txn,s.fee,s.paid?"Paid":"Pending"].map(q).join(","))});dlSave("tantra-utsav-payment-list.csv","\ufeff"+out.join("\r\n"))};
 function readFile(file){
   var fr=new FileReader();
   fr.onload=function(){
@@ -259,7 +262,7 @@ drop.ondragleave=function(){drop.classList.remove("over")};
 drop.ondrop=function(e){e.preventDefault();drop.classList.remove("over");if(e.dataTransfer.files[0])readFile(e.dataTransfer.files[0])};
 $("map").addEventListener("change",function(e){var k=e.target.getAttribute("data-k");if(k){map[k]=e.target.value;$("memberHint").textContent="Member names are read from: "+(memberCols().join(", ")||"no columns")+".";buildShow();draw()}});
 $("showBox").addEventListener("change",function(e){var k=e.target.getAttribute("data-s");if(k){show[k]=e.target.checked;draw()}});
-["q","flt","event","f1","f2","f3","f4","by","teamIdFallback"].forEach(function(i){$(i).addEventListener("input",draw)});
+["q","flt","event","f1","f2","f3","f4","by","teamIdFallback","collegeFallback"].forEach(function(i){$(i).addEventListener("input",draw)});
 $("sample").onclick=function(){
   load([
    {"Team Name":"Byte Bandits","Event":"Timeverse Hackathon","Leader Name":"Aarav Mehta","Member 2":"Isha Rao","Member 3":"Kunal Shah","Member 4":"Neha Pillai","Mobile":"9800000001","Email":"aarav@example.com","Fee":"400","Transaction ID":"UTR4821930021","Payment Status":"Paid"},
